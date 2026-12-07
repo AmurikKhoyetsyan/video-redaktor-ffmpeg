@@ -21,6 +21,25 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.requests import Request as _StarletteRequest
+
+# Starlette's default max_part_size is 1 MB, which is too small for the editor:
+# project_json in export and video/audio uploads routinely exceed it.
+_original_form = _StarletteRequest.form
+async def _form_with_larger_limits(
+    self,
+    *,
+    max_files=1000,
+    max_fields=1000,
+    max_part_size=500 * 1024 * 1024,
+):
+    return await _original_form(
+        self,
+        max_files=max_files,
+        max_fields=max_fields,
+        max_part_size=max_part_size,
+    )
+_StarletteRequest.form = _form_with_larger_limits
 
 from middleware.no_cache import NoCacheStaticMiddleware
 from routers import image_video as imgvid_router
